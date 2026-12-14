@@ -1,0 +1,23 @@
+[Unit]
+Description=UpscaleStudio AI Image Upscaler (FastAPI + ONNX Runtime)
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/image-upscaler
+EnvironmentFile=/opt/image-upscaler/.env
+
+# PENTING: Gunakan --workers 1 agar antrian job in-memory dan LRU cache model
+# tidak terduplikasi di beberapa proses yang bisa menghabiskan RAM VPS.
+ExecStart=/opt/image-upscaler/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+
+Restart=on-failure
+RestartSec=5
+
+# Opsional: batasi RAM maksimal jika VPS kecil (misal 3.5G untuk VPS 4GB)
+# MemoryMax=3500M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UpscaleStudio AI — Perbesar &amp; Pertajam Gambar 2x / 4x</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3h6v6" />
+            <path d="M10 14L21 3" />
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">UpscaleStudio <span class="badge-ai">AI</span></h1>
+          <p class="brand-sub">Self-Hosted Super-Resolution • Tanpa Batas Kredit</p>
+        </div>
+      </div>
+
+      <div class="server-pill" id="serverStatusPill" title="Status mesin AI server">
+        <span class="status-dot" id="serverDot"></span>
+        <span id="serverStatusText">Menghubungkan server...</span>
+      </div>
+    </header>
+
+    <!-- Main Layout -->
+    <main class="studio-grid">
+      <!-- Left / Center Workspace -->
+      <section class="workspace-panel">
+        <!-- 1. Empty / Upload Dropzone -->
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Unggah gambar untuk di-upscale">
+          <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,image/bmp" multiple hidden />
+          <div class="dropzone-inner">
+            <div class="upload-icon-wrap">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+            <h2>Tarik &amp; Lepas Gambar di Sini</h2>
+            <p class="dropzone-hint">atau <span class="link-accent">pilih file</span> dari perangkat, atau tempel gambar (<kbd>Ctrl+V</kbd>)</p>
+            <div class="limits-row" id="limitsInfo">
+              <span>Format: JPG, PNG, WebP</span>
+              <span>•</span>
+              <span>Mendukung Batch Upload</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Selected Files Queue Preview (before starting) -->
+        <div class="staged-panel hidden" id="stagedPanel">
+          <div class="panel-header">
+            <div>
+              <h2 id="stagedCountTitle">1 Gambar Siap Diproses</h2>
+              <p class="muted-text">Atur opsi di panel kanan lalu klik <strong>Upscale Sekarang</strong></p>
+            </div>
+            <div class="staged-actions">
+              <button type="button" class="btn btn-ghost" id="btnAddMore">+ Tambah Gambar</button>
+              <button type="button" class="btn btn-ghost btn-danger-text" id="btnClearAll">Hapus Semua</button>
+            </div>
+          </div>
+          <div class="staged-grid" id="stagedGrid"></div>
+        </div>
+
+        <!-- 3. Processing Progress View -->
+        <div class="processing-panel hidden" id="processingPanel">
+          <div class="processing-card">
+            <div class="processing-header">
+              <div class="spinner" aria-hidden="true"></div>
+              <div>
+                <h2 id="procTitle">Memproses Gambar...</h2>
+                <p class="muted-text" id="procSubtitle">Menyiapkan model AI...</p>
+              </div>
+              <button type="button" class="btn btn-danger-outline" id="btnCancelJob">Batalkan</button>
+            </div>
+
+            <div class="progress-track">
+              <div class="progress-fill" id="overallProgressFill" style="width: 0%"></div>
+            </div>
+            <div class="progress-meta">
+              <span id="overallProgressLabel">0%</span>
+              <span id="overallItemCounter">Item 1 dari 1</span>
+            </div>
+
+            <div class="processing-items-list" id="processingItemsList"></div>
+          </div>
+        </div>
+
+        <!-- 4. Result & Before/After Comparison Studio -->
+        <div class="result-panel hidden" id="resultPanel">
+          <!-- Toolbar -->
+          <div class="compare-toolbar">
+            <div class="zoom-controls">
+              <button type="button" class="btn-chip active" data-zoom="fit">Fit</button>
+              <button type="button" class="btn-chip" data-zoom="1">100%</button>
+              <button type="button" class="btn-chip" data-zoom="2">200%</button>
+              <button type="button" class="btn-chip" data-zoom="4">400%</button>
+              <span class="zoom-readout" id="zoomReadout">Fit</span>
+            </div>
+            <div class="result-actions">
+              <a class="btn btn-primary" id="btnDownloadSingle" href="#" download>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Download Hasil
+              </a>
+              <a class="btn btn-secondary hidden" id="btnDownloadZip" href="#" download>
+                Download Semua (.ZIP)
+              </a>
+              <button type="button" class="btn btn-ghost" id="btnNewBatch">Upscale Baru</button>
+            </div>
+          </div>
+
+          <!-- Split Slider Viewport -->
+          <div class="compare-stage checkerboard" id="compareStage">
+            <div class="compare-canvas" id="compareCanvas">
+              <img id="imgAfter" alt="Hasil Upscale" draggable="false" />
+              <div class="before-clip" id="beforeClip">
+                <img id="imgBefore" alt="Gambar Asli" draggable="false" />
+              </div>
+            </div>
+
+            <div class="compare-divider" id="compareDivider" role="slider" aria-label="Geser perbandingan sebelum dan sesudah" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0">
+              <div class="divider-line"></div>
+              <div class="divider-handle" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </div>
+            </div>
+
+            <span class="floating-label label-before">Sebelum</span>
+            <span class="floating-label label-after" id="labelAfter">Sesudah (4x)</span>
+          </div>
+
+          <!-- Stats Bar -->
+          <div class="stats-bar" id="statsBar"></div>
+
+          <!-- Batch Filmstrip (shown when > 1 item) -->
+          <div class="batch-filmstrip hidden" id="batchFilmstrip"></div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar Controls -->
+      <aside class="controls-panel">
+        <div class="control-group">
+          <label class="control-label">Perbesaran (Scale)</label>
+          <div class="segmented" id="scaleSelector">
+            <button type="button" class="seg-btn" data-scale="2">2x</button>
+            <button type="button" class="seg-btn active" data-scale="4">4x <span class="rec-tag">Rekomendasi</span></button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label class="control-label">Model AI</label>
+          <div class="model-cards" id="modelCards">
+            <!-- Populated dynamically from /api/models -->
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="toggle-row">
+            <div>
+              <label class="control-label mb-0" for="faceEnhanceToggle">Perjelas Wajah (GFPGAN)</label>
+              <p class="control-help" id="faceModelHint">Deteksi &amp; restorasi detail wajah otomatis</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="faceEnhanceToggle" />
+              <span class="slider-round"></span>
+            </label>
+          </div>
+
+          <div class="sub-control hidden" id="faceWeightGroup">
+            <div class="range-header">
+              <span>Kekuatan Restorasi</span>
+              <strong id="faceWeightVal">75%</strong>
+            </div>
+            <input type="range" id="faceWeightSlider" min="20" max="100" step="5" value="75" />
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label class="control-label">Format &amp; Kualitas Output</label>
+          <div class="segmented three-col" id="formatSelector">
+            <button type="button" class="seg-btn active" data-format="png">PNG</button>
+            <button type="button" class="seg-btn" data-format="jpg">JPG</button>
+            <button type="button" class="seg-btn" data-format="webp">WebP</button>
+          </div>
+
+          <div class="sub-control hidden" id="qualityGroup">
+            <div class="range-header">
+              <span>Kualitas Kompresi</span>
+              <strong id="qualityVal">92%</strong>
+            </div>
+            <input type="range" id="qualitySlider" min="60" max="100" step="2" value="92" />
+          </div>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="stripMetadataCheck" checked />
+            <span>Hapus metadata EXIF/GPS (privasi)</span>
+          </label>
+        </div>
+
+        <div class="cta-footer">
+          <div class="error-banner hidden" id="errorBanner"></div>
+          <button type="button" class="btn btn-cta" id="btnStartUpscale" disabled>
+            Upscale Sekarang
+          </button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
